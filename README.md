@@ -41,11 +41,9 @@ of the KFold model would look good in backtests and mislead on every new client.
 
 ## The experiment
 
-```
-  yt-dlp ingest      frames, 1 fps      frozen CLIP         pooling          RidgeCV
-  147 ads       ───▶  ~2,900 jpgs  ───▶  (N, 512)      ───▶  (512,)     ───▶  KFold vs LOBO
-  10 brands           cached once        ViT-B/32, laion2b   mean|early|max   Pearson r, Spearman ρ
-```
+<p align="center">
+  <img src="assets/pipeline.png" alt="Pipeline: ingest (147 ads) to frames (1 fps, ~2900) to frozen CLIP ViT-B/32 (no gradient touches this) to pool (512,) to ridge readout (kfold vs lobo), cache: one .npy per ad, embed once, iterate in seconds" width="100%">
+</p>
 
 - **Corpus:** 147 ads from 10 official brand channels, roughly 2,900 frames.
 - **Target:** `log1p(1000 · likes/views)`, log-compressed because like/view is heavy-tailed.
