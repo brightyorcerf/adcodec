@@ -1,6 +1,8 @@
-"""Stage 1 sanity: prove embeddings -> ridge readout works on a target that
-MUST be predictable from CLIP features (face present / not, labeled by CLIP
-zero-shot itself). Expected r > 0.7 / acc > 0.8, else the pipeline is broken."""
+"""Stage 1 sanity: plumbing smoke test, NOT a result. The target (face present
+/ not) is CLIP-zero-shot-labeled on the same embeddings the readout is fit on,
+so it is trivially separable by construction — high r/acc is guaranteed and
+proves only that ingest -> encode -> pool -> fit -> predict is wired correctly.
+Expected r > 0.7 / acc > 0.8, else the pipeline is broken."""
 import json
 from pathlib import Path
 

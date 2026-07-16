@@ -14,6 +14,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python run.py --stage eval        # KFold + leave-one-brand-out → results/
 .venv/bin/python run.py --stage ablate      # pooling ablation: mean | early | max
 uvicorn api:app --port 8000                 # POST /encode an image → {embedding, has_face, predicted_engagement}
+                                            # predicted_engagement is not validated out-of-brand (LOBO r < 0) — demo only
 ```
 
 Ingest degrades, never fails: video frames at 1 fps (T1) → thumbnail only (T2) →
@@ -21,8 +22,11 @@ local static images (T3). Downstream code can't tell which tier produced an item
 
 ## Result (n=147 ads, 10 brands, ~2,900 frames)
 
-**Sanity** (face present / not, CLIP-zero-shot-labeled, held-out ridge readout):
-**r = 0.92, accuracy = 1.00** — the encoding pipeline is sound.
+**Sanity — a plumbing smoke test, not a result.** The target (face present / not)
+is labeled by CLIP zero-shot on the *same* embeddings the ridge readout is fit on,
+so it is trivially separable by construction; r = 0.92 / acc = 1.00 was guaranteed
+before running it. It proves nothing about the method — only that ingest → encode
+→ pool → fit → predict is wired correctly, which is all it's for.
 
 **Engagement** (target: `log1p(1000·likes/views)`, mean pooling):
 
@@ -31,17 +35,21 @@ local static images (T3). Downstream code can't tell which tier produced an item
 | KFold(5), random (leaky) | **0.38** | 0.27 |
 | Leave-one-brand-out (honest) | **−0.43** | −0.45 |
 
-The gap between the two rows *is* the finding (`results/encoding_eval.png`):
-under random CV the readout looks mildly predictive, but that signal is brand
-identity leaking through pixels — ads from the same channel are visually
-recognizable and share an engagement level. Held out by brand, the correlation
-turns *negative*: the corpus contains heavily promoted videos (e.g. Old Spice
-spots with >200M views and a few hundred likes, like/view ≈ 0) concentrated in
-particular brands, so predicting "content-typical" engagement for a held-out
-brand is anti-correlated with its channel economics. Conclusion: **like/view is
-dominated by channel/spend effects, not creative content** — at this n, a
-pixels-only encoding model of this target does not transfer across brands.
-That is the honest, directional answer random KFold would have hidden.
+**The finding: engagement prediction from frozen CLIP features does not
+transfer across brands at all** (`results/encoding_eval.png`). LOBO r = −0.43
+is not "weaker than KFold" — it is a model that *actively misleads* on an
+unseen brand: its predictions are anti-correlated with reality. The KFold
++0.38 is brand identity leaking through pixels — ads from the same channel are
+visually recognizable and share an engagement level, so random CV grades the
+model on recognizing the channel, not the creative. Why negative rather than
+merely zero: the corpus contains heavily promoted videos (e.g. Old Spice spots
+with >200M views and a few hundred likes, like/view ≈ 0) concentrated in
+particular brands, so "content-typical" predictions for a held-out brand
+invert its channel economics. Conclusion: **like/view is dominated by
+channel/spend effects, not creative content**; a pixels-only encoding model of
+this target, at this n, has no cross-brand validity — and only the honest
+protocol reveals it. A deployed version of the KFold model would look r=0.38
+good in backtests and mislead on every new client.
 
 Pooling ablation (mean / early-weighted / max) shifts nothing meaningfully:
 KFold r 0.38 / 0.32 / 0.34; LOBO r −0.43 / −0.40 / −0.39. Full numbers in
@@ -76,7 +84,7 @@ KFold r 0.38 / 0.32 / 0.34; LOBO r −0.43 / −0.40 / −0.39. Full numbers in
 | `encode.py` | Loads frozen CLIP ViT-B/32, embeds frames to (N,512), caches to `.npy` so never re-embeds |
 | `pool.py` | Three strategies to collapse (N,512)→(512,): mean, early-weighted, max |
 | `model.py` | RidgeCV readout + two eval protocols (random KFold and leave-one-brand-out) with Pearson/Spearman metrics |
-| `sanity.py` | Stage-1 de-risk: labels faces via CLIP zero-shot, proves pipeline works (r=0.92) before trusting engagement |
+| `sanity.py` | Plumbing smoke test (trivial by construction — labels faces via CLIP zero-shot on the same embeddings the readout fits): catches wiring bugs before trusting engagement numbers |
 | `run.py` | CLI entrypoint (--stage ingest\|sanity\|eval\|ablate), holds brand URLs, orchestrates pipeline, writes plot |
 | `warm_cache.py` | Helper that embeds completed frame dirs while ingest downloads, overlapping the slow CLIP step |
 | `api.py` | ~30-line FastAPI: POST /encode → {embedding, has_face, predicted_engagement} |

@@ -39,4 +39,5 @@ async def encode_image(file: UploadFile):
         "embedding": emb[0].tolist(),
         "has_face": bool(face_scores(emb)[0] > 0),
         "predicted_engagement": float(readout().predict(emb)[0]),
+        "caveat": "predicted_engagement is not validated out-of-brand (LOBO r < 0); demo only",
     }
