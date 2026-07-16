@@ -1,0 +1,63 @@
+{
+  "sanity": {
+    "n": 147,
+    "n_test": 59,
+    "pearson_r": 0.9232,
+    "accuracy": 1.0,
+    "pass": true
+  },
+  "engagement": {
+    "target": "log1p(1000*likes/views)",
+    "pool": "mean",
+    "n": 147,
+    "n_brands": 10,
+    "kfold": {
+      "pearson_r": 0.3824,
+      "spearman_rho": 0.2686,
+      "n": 147
+    },
+    "lobo": {
+      "pearson_r": -0.4293,
+      "spearman_rho": -0.4457,
+      "n": 147
+    }
+  },
+  "pooling_ablation": {
+    "mean": {
+      "kfold": {
+        "pearson_r": 0.3824,
+        "spearman_rho": 0.2686,
+        "n": 147
+      },
+      "lobo": {
+        "pearson_r": -0.4293,
+        "spearman_rho": -0.4457,
+        "n": 147
+      }
+    },
+    "early": {
+      "kfold": {
+        "pearson_r": 0.3207,
+        "spearman_rho": 0.2022,
+        "n": 147
+      },
+      "lobo": {
+        "pearson_r": -0.4009,
+        "spearman_rho": -0.4376,
+        "n": 147
+      }
+    },
+    "max": {
+      "kfold": {
+        "pearson_r": 0.3381,
+        "spearman_rho": 0.234,
+        "n": 147
+      },
+      "lobo": {
+        "pearson_r": -0.3876,
+        "spearman_rho": -0.4077,
+        "n": 147
+      }
+    }
+  }
+}

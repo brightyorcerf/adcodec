@@ -1,0 +1,12 @@
+# pinned for CPU-only Intel macOS (torch 2.2.2 is the last x86_64-mac build -> numpy<2 stack)
+torch==2.2.2
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.5.2
+opencv-python-headless==4.9.0.80
+matplotlib==3.9.4
+open_clip_torch
+yt-dlp
+fastapi
+uvicorn
+python-multipart
