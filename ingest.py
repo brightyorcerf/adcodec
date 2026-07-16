@@ -31,11 +31,11 @@ class Ad:
     frames: np.ndarray | None = None  # (N,512) after encode; N may be 1
     frame_paths: list[str] = field(default_factory=list)
     views: int = 0
-    likes: int = 0
+    likes: int = 0                   # -1 = like count hidden (distinct from a real 0)
 
     @property
     def y(self) -> float:
-        return self.likes / max(self.views, 1)
+        return max(self.likes, 0) / max(self.views, 1)
 
 
 # ---------- tier 1/2: yt-dlp ----------
@@ -55,9 +55,13 @@ def _ytdlp_meta(url: str) -> dict | None:
 
 def _sample_frames(video_path: Path, out_dir: Path) -> list[str]:
     """1 fps, cap MAX_FRAMES."""
+    import math
+
     import cv2
     cap = cv2.VideoCapture(str(video_path))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if not fps or not math.isfinite(fps):
+        fps = 25
     step = max(int(round(fps)), 1)
     paths, i, kept = [], 0, 0
     while kept < MAX_FRAMES:
@@ -77,10 +81,16 @@ def _sample_frames(video_path: Path, out_dir: Path) -> list[str]:
 def ingest_video(item_id: str, brand: str, url: str, thumbnail_only: bool = False) -> Ad | None:
     """T1 (video frames) with T2 (thumbnail) fallback. Returns None only if both fail."""
     out_dir = FRAMES / item_id
+    stale = out_dir / "video.mp4"
+    if stale.exists():  # interrupted run: partial frames are untrustworthy
+        stale.unlink()
+        for p in out_dir.glob("*.jpg"):
+            p.unlink()
     existing = sorted(out_dir.glob("*.jpg"))
     meta = _ytdlp_meta(url)
     views = int((meta or {}).get("view_count") or 0)
-    likes = int((meta or {}).get("like_count") or 0)
+    raw_likes = (meta or {}).get("like_count")
+    likes = int(raw_likes) if raw_likes is not None else -1  # -1 = hidden, not zero
 
     if existing:
         return Ad(item_id, brand, frame_paths=[str(p) for p in existing], views=views, likes=likes)
@@ -95,8 +105,10 @@ def ingest_video(item_id: str, brand: str, url: str, thumbnail_only: bool = Fals
                 capture_output=True, text=True, timeout=180,
             )
             if r.returncode == 0 and video_path.exists():
-                paths = _sample_frames(video_path, out_dir)
-                video_path.unlink()  # keep only frames
+                try:
+                    paths = _sample_frames(video_path, out_dir)
+                finally:
+                    video_path.unlink(missing_ok=True)  # keep only frames
                 if paths:
                     return Ad(item_id, brand, frame_paths=paths, views=views, likes=likes)
         except Exception:
@@ -167,6 +179,8 @@ def build_corpus(channels: dict[str, str], per_channel: int = 15,
             entries = json.loads(out.stdout).get("entries") or []
         except Exception:
             entries = []
+        if not entries:
+            print(f"  [{brand}] WARNING: channel listing failed, brand skipped")
         for e in entries:
             vid = e.get("id")
             if not vid:
@@ -181,5 +195,6 @@ def build_corpus(channels: dict[str, str], per_channel: int = 15,
             if limit and len(ads) >= limit:
                 save_labels(ads)
                 return ads
+        save_labels(ads)  # per-channel checkpoint: a crash loses at most one brand
     save_labels(ads)
     return ads

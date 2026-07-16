@@ -67,3 +67,23 @@ KFold r 0.38 / 0.32 / 0.34; LOBO r −0.43 / −0.40 / −0.39. Full numbers in
 - **Pearson r + Spearman ρ**, never "accuracy", for the engagement target. ρ because ranking is what an agency actually needs.
 - **LOBO by brand is the headline eval**; random KFold is shown only as the leaky contrast.
 - **CPU + `.npy` cache** — embedding is the only slow step and it runs once.
+
+## File structure
+
+| file | role |
+|---|---|
+| `ingest.py` | Downloads ads via yt-dlp (video→thumbnail→local fallback), samples frames, persists labels.csv |
+| `encode.py` | Loads frozen CLIP ViT-B/32, embeds frames to (N,512), caches to `.npy` so never re-embeds |
+| `pool.py` | Three strategies to collapse (N,512)→(512,): mean, early-weighted, max |
+| `model.py` | RidgeCV readout + two eval protocols (random KFold and leave-one-brand-out) with Pearson/Spearman metrics |
+| `sanity.py` | Stage-1 de-risk: labels faces via CLIP zero-shot, proves pipeline works (r=0.92) before trusting engagement |
+| `run.py` | CLI entrypoint (--stage ingest\|sanity\|eval\|ablate), holds brand URLs, orchestrates pipeline, writes plot |
+| `warm_cache.py` | Helper that embeds completed frame dirs while ingest downloads, overlapping the slow CLIP step |
+| `api.py` | ~30-line FastAPI: POST /encode → {embedding, has_face, predicted_engagement} |
+| `data/labels.csv` | Persisted id, brand, views, likes, n_frames — ingest runs once |
+| `data/frames/{id}/` | Sampled JPEG frames per ad (1 fps, ≤30, or single thumbnail) |
+| `data/cache/{id}.npy` | The load-bearing cache: one (N,512) CLIP embedding matrix per ad |
+| `results/metrics.json` | All numbers: sanity, engagement (KFold+LOBO), pooling ablation |
+| `results/encoding_eval.png` | Two-panel predicted-vs-actual scatter (leaky KFold \| honest LOBO) |
+
+Load path: `run.py` → `ingest.py` (once) → `encode.py`+`pool.py` (cached) → `model.py` → `results/`.

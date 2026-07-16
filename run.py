@@ -58,8 +58,8 @@ def stage_sanity(args):
 
 def stage_eval(args, pool_name="mean", write=True):
     ads = load_ads()
-    labeled = [a for a in ads if a.views > 0]
-    print(f"{len(labeled)}/{len(ads)} ads have view counts")
+    labeled = [a for a in ads if a.views > 0 and a.likes >= 0]
+    print(f"{len(labeled)}/{len(ads)} ads have view counts and visible likes")
     X = pooled_matrix(labeled, pool_name)
     y = np.array([a.y for a in labeled])
     y = np.log1p(y * 1000)  # like/view is heavy-tailed; log-compress

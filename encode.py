@@ -48,7 +48,10 @@ def embed_item(item_id: str, frame_paths: list[str]) -> np.ndarray:
     """Embed all frames for one item, cached by id. Never re-embeds."""
     cache = CACHE_DIR / f"{item_id}.npy"
     if cache.exists():
-        return np.load(cache)
+        feats = np.load(cache)
+        if len(feats) == len(frame_paths):
+            return feats
+        # frame set changed since caching (e.g. thumbnail -> full video): re-embed
     images = [Image.open(p) for p in frame_paths]
     feats = embed_images(images)
     np.save(cache, feats)
